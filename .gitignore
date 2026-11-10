@@ -1,0 +1,27 @@
+# Secrets: Never be in public
+.env
+*.pem
+*.key
+kubeconfig*
+
+
+# Terraform state files
+.terraform/
+*.tfstate
+*.tfstate.*
+
+
+#Go
+bin/
+*.exe
+*.test
+*.out
+
+
+# Editor and OS junk
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo
+*~
