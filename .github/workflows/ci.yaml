@@ -19,7 +19,7 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
-  link-t-workflows:
+  lint-workflows:
     name: Lint GitHub Actions
     runs-on: ubuntu-latest
 
@@ -27,5 +27,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download actionlint
+        id: get_actionlint
+        run: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) 1.7.12
+        shell: bash
+
       - name: Run actionlint
-        uses: rhysd/actionlint@v1
+        run: ${{ steps.get_actionlint.outputs.executable }} -color
+        shell: bash
