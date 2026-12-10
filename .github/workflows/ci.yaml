@@ -35,3 +35,20 @@ jobs:
       - name: Run actionlint
         run: ${{ steps.get_actionlint.outputs.executable }} -color
         shell: bash
+
+  test-go:
+    name: Test Go
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run Go tests
+        run: go test ./...
