@@ -15,6 +15,7 @@ const baseURL = "https://api.energidataservice.dk/dataset/DayAheadPrices"
 // Client communicates with the Energinet API.
 type Client struct {
 	httpClient *http.Client
+	baseURL    string
 }
 
 // NewClient creates an Energinet API client.
@@ -23,6 +24,7 @@ func NewClient() *Client {
 		httpClient: &http.Client{
 			Timeout: 15 * time.Second,
 		},
+		baseURL: baseURL,
 	}
 }
 
@@ -68,7 +70,7 @@ func (c *Client) FetchLatest(
 	params.Set("limit", strconv.Itoa(limit))
 	params.Set("sort", "TimeUTC desc")
 
-	requestURL := baseURL + "?" + params.Encode()
+	requestURL := c.baseURL + "?" + params.Encode()
 
 	req, err := http.NewRequestWithContext(
 		ctx,
