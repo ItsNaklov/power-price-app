@@ -100,3 +100,73 @@ func (c *Client) FetchLatest(
 
 	return result.Records, nil
 }
+
+// FetchRange retrieves all electricity-price records for a price area within specified time range.
+func (c *Client) FetchRange(
+	ctx context.Context,
+	area string,
+	start time.Time,
+	end time.Time,
+) ([]Record, error) {
+	if area == "" {
+		return nil, fmt.Errorf("price area cannot be empty")
+	}
+
+	if start.IsZero() || end.IsZero() || !start.Before(end) {
+		return nil, fmt.Errorf("invalid date range: start must be before end")
+	}
+
+	if start.Second() != 0 || start.Nanosecond() != 0 ||
+		end.Second() != 0 || end.Nanosecond() != 0 {
+		return nil, fmt.Errorf("start and end must have minute precision")
+	}
+
+	location, err := time.LoadLocation("Europe/Copenhagen")
+	if err != nil {
+		return nil, fmt.Errorf("load Danish timezone %w", err)
+	}
+
+	filter, err := json.Marshal(map[string][]string{
+		"PriceArea": {area},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("encode price area filter %w", err)
+	}
+
+	params := url.Values{}
+	params.Set("filter", string(filter))
+	params.Set("start", start.In(location).Format("2006-01-02T15:04"))
+	params.Set("end", end.In(location).Format("2006-01-02T15:04"))
+	params.Set("limit", "0")
+	params.Set("sort", "TimeUTC asc")
+
+	requestURL := c.baseURL + "?" + params.Encode()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		requestURL,
+		nil,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create Energinet request: %w", err)
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("request Energinet: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("Energinet returned HTTP status %d", resp.StatusCode)
+	}
+
+	var result Response
+
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("decode Energinet response: %w", err)
+	}
+
+	return result.Records, nil
+}
