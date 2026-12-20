@@ -75,6 +75,89 @@ jobs:
       - name: Run Go tests
         run: go test ./...
 
+  test-migrations:
+    name: Test Database Migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: migration_ci
+          POSTGRES_USER: migration_ci
+          POSTGRES_PASSWORD: migration-ci-placeholder
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U migration_ci -d migration_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://migration_ci:migration-ci-placeholder@localhost:5432/migration_ci?sslmode=disable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Test migration lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          run_migrations() {
+            docker run --rm \
+              --network host \
+              -v "$PWD/migrations:/migrations:ro" \
+              migrate/migrate:v4.19.0 \
+              -path=/migrations \
+              -database "$DATABASE_URL" \
+              "$@"
+          }
+
+          run_sql() {
+            docker run --rm \
+              --network host \
+              postgres:17 \
+              psql "$DATABASE_URL" \
+              -v ON_ERROR_STOP=1 \
+              -Atc "$1"
+          }
+
+          echo "Applying all migrations..."
+          run_migrations up
+
+          echo "Checking final migration version..."
+          version="$(run_sql "SELECT version || ':' || dirty FROM schema_migrations;")"
+          test "$version" = "2:false"
+
+          echo "Checking final unique constraint..."
+          constraint="$(run_sql "SELECT conname FROM pg_constraint WHERE conrelid = 'electricity_prices'::regclass AND contype = 'u';")"
+          test "$constraint" = "electricity_prices_area_time_unique"
+
+          echo "Rolling back the latest migration..."
+          run_migrations down 1
+
+          echo "Checking rollback state..."
+          version="$(run_sql "SELECT version || ':' || dirty FROM schema_migrations;")"
+          test "$version" = "1:false"
+
+          constraint="$(run_sql "SELECT conname FROM pg_constraint WHERE conrelid = 'electricity_prices'::regclass AND contype = 'u';")"
+          test "$constraint" = "electricity_prices_area_time_uniqe"
+
+          echo "Reapplying the migration..."
+          run_migrations up
+
+          echo "Checking final state after reapplication..."
+          version="$(run_sql "SELECT version || ':' || dirty FROM schema_migrations;")"
+          test "$version" = "2:false"
+
+          constraint="$(run_sql "SELECT conname FROM pg_constraint WHERE conrelid = 'electricity_prices'::regclass AND contype = 'u';")"
+          test "$constraint" = "electricity_prices_area_time_unique"
+
+          echo "Migration lifecycle tests passed."
+
   secret-scan:
     name: Scan for secrets
     runs-on: ubuntu-latest
