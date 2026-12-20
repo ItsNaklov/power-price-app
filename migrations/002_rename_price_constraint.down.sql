@@ -1,3 +1,3 @@
 ALTER TABLE electricity_prices
-RENAME CONSTRAINT electricity_prcies_area_time_unique
+RENAME CONSTRAINT electricity_prices_area_time_unique
 TO electricity_prices_area_time_uniqe;
