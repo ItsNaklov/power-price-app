@@ -1,6 +1,6 @@
 module github.com/ItsNaklov/power-price-app
 
-go 1.25.1
+go 1.27.5
 
 require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect
